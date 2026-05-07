@@ -13,8 +13,8 @@
 #    define WS2812_PIO_USE_PIO1 // Force the usage of PIO1 peripheral, by default the WS2812 implementation uses the PIO0 peripheral
 #    define SPLIT_TRANSPORT_MIRROR
 #    define RGB_MATRIX_DEFAULT_MODE RGB_MATRIX_SOLID_REACTIVE // Sets the default mode, if none has been set
-#    define RGB_MATRIX_DEFAULT_HUE 33 // Sets the default hue value, if none has been set
-#    define RGB_MATRIX_DEFAULT_SAT 255 // Sets the default saturation value, if none has been set
+#    define RGB_MATRIX_DEFAULT_HUE 33                         // Sets the default hue value, if none has been set
+#    define RGB_MATRIX_DEFAULT_SAT 255                        // Sets the default saturation value, if none has been set
 #    define RGB_MATRIX_DEFAULT_SPD 50
 #    define RGB_MATRIX_DEFAULT_VAL RGB_MATRIX_MAXIMUM_BRIGHTNESS
 #    define RGB_DISABLE_WHEN_USB_SUSPENDED
@@ -33,13 +33,13 @@
 /* Vial set up */
 #define VIAL_KEYBOARD_UID {0xC4, 0xCC, 0xB4, 0x76, 0x30, 0x16, 0xFC, 0x70}
 
-#define VIAL_UNLOCK_COMBO_ROWS { 10, 10 }
-#define VIAL_UNLOCK_COMBO_COLS { 3, 4 }
+#define VIAL_UNLOCK_COMBO_ROWS {10, 10}
+#define VIAL_UNLOCK_COMBO_COLS {3, 4}
 
 #define DYNAMIC_KEYMAP_LAYER_COUNT 10
 #define DYNAMIC_KEYMAP_MACRO_COUNT 64
 
-//trackball support
+// trackball support
 #define SPI_DRIVER SPID0
 #define SPI_SCK_PIN GP22
 #define SPI_MISO_PIN GP20
@@ -49,7 +49,10 @@
 #define POINTING_DEVICE_INVERT_X_RIGHT
 #define SPLIT_POINTING_ENABLE
 #define POINTING_DEVICE_COMBINED
-#define CHARYBDIS_DRAGSCROLL_REVERSE_Y
 #define POINTING_DEVICE_TASK_THROTTLE_MS 1
-#define CHARYBDIS_CONFIG_DUAL_SYNC
-#define PMW3360_LIFTOFF_DISTANCE 0x02 //default 0x02, 2mm liftoff distance
+#define PMW3360_LIFTOFF_DISTANCE 0x02 // default 0x02, 2mm liftoff distance
+
+#ifdef CHARYBDIS_PROCESSING_ENABLED
+#    define CHARYBDIS_DRAGSCROLL_REVERSE_Y
+#    define CHARYBDIS_CONFIG_DUAL_SYNC
+#endif // CHARYBDIS_PROCESSING_ENABLED

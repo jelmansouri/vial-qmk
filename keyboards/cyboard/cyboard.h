@@ -20,8 +20,10 @@
 
 #include "quantum.h"
 
-#ifdef SPLIT_POINTING_ENABLE
-#    ifndef NO_CHARYBDIS_KEYCODES
+#ifdef CHARYBDIS_PROCESSING_ENABLED
+
+#    ifdef SPLIT_POINTING_ENABLE
+#        ifndef NO_CHARYBDIS_KEYCODES
 enum charybdis_keycodes {
     LEFT_POINTER_DEFAULT_DPI_FORWARD = QK_KB_0,
     LEFT_POINTER_DEFAULT_DPI_REVERSE,
@@ -41,17 +43,16 @@ enum charybdis_keycodes {
     RIGHT_DRAGSCROLL_MODE_TOGGLE,
 };
 
-
-//TODO: change these for left and right
-#        define DPI_MOD POINTER_DEFAULT_DPI_FORWARD
-#        define DPI_RMOD POINTER_DEFAULT_DPI_REVERSE
-#        define S_D_MOD POINTER_SNIPING_DPI_FORWARD
-#        define S_D_RMOD POINTER_SNIPING_DPI_REVERSE
-#        define SNIPING SNIPING_MODE
-#        define SNP_TOG SNIPING_MODE_TOGGLE
-#        define DRGSCRL DRAGSCROLL_MODE
-#        define DRG_TOG DRAGSCROLL_MODE_TOGGLE
-#    endif // !NO_CHARYBDIS_KEYCODES
+// TODO: change these for left and right
+#            define DPI_MOD POINTER_DEFAULT_DPI_FORWARD
+#            define DPI_RMOD POINTER_DEFAULT_DPI_REVERSE
+#            define S_D_MOD POINTER_SNIPING_DPI_FORWARD
+#            define S_D_RMOD POINTER_SNIPING_DPI_REVERSE
+#            define SNIPING SNIPING_MODE
+#            define SNP_TOG SNIPING_MODE_TOGGLE
+#            define DRGSCRL DRAGSCROLL_MODE
+#            define DRG_TOG DRAGSCROLL_MODE_TOGGLE
+#        endif // !NO_CHARYBDIS_KEYCODES
 
 /** \brief Return the current DPI value for the pointer's default mode. */
 uint16_t charybdis_get_pointer_default_dpi(void);
@@ -73,7 +74,7 @@ void charybdis_cycle_pointer_default_dpi(bool forward, bool is_left);
  * This means that reseting the board will revert the value to the last
  * persisted one.
  */
-//void charybdis_cycle_pointer_default_dpi_noeeprom(bool forward);
+// void charybdis_cycle_pointer_default_dpi_noeeprom(bool forward);
 
 /** \brief Return the current DPI value for the pointer's sniper-mode. */
 uint16_t charybdis_get_pointer_sniping_dpi(void);
@@ -135,4 +136,6 @@ void charybdis_set_pointer_dragscroll_enabled(bool enable, bool is_left);
  * @param persist Whether to save this state to EEPROM (use false for momentary actions)
  */
 void charybdis_set_pointer_dragscroll_enabled_advanced(bool enable, bool is_left, bool persist);
-#endif // SPLIT_POINTING_ENABLE
+#    endif // SPLIT_POINTING_ENABLE
+
+#endif // CHARYBDIS_PROCESSING_ENABLED
