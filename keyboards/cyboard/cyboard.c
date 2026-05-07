@@ -17,39 +17,41 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "cyboard.h"
-#include "transactions.h"
-#include <string.h>
+#ifdef CHARYBDIS_PROCESSING_ENABLED
 
-#ifdef CONSOLE_ENABLE
-#    include "print.h"
-#endif // CONSOLE_ENABLE
+#    include "cyboard.h"
+#    include "transactions.h"
+#    include <string.h>
 
-#ifdef SPLIT_POINTING_ENABLE
-#    ifndef CHARYBDIS_MINIMUM_DEFAULT_DPI
-#        define CHARYBDIS_MINIMUM_DEFAULT_DPI 400
-#    endif // CHARYBDIS_MINIMUM_DEFAULT_DPI
+#    ifdef CONSOLE_ENABLE
+#        include "print.h"
+#    endif // CONSOLE_ENABLE
 
-#    ifndef CHARYBDIS_DEFAULT_DPI_CONFIG_STEP
-#        define CHARYBDIS_DEFAULT_DPI_CONFIG_STEP 200
-#    endif // CHARYBDIS_DEFAULT_DPI_CONFIG_STEP
+#    ifdef SPLIT_POINTING_ENABLE
+#        ifndef CHARYBDIS_MINIMUM_DEFAULT_DPI
+#            define CHARYBDIS_MINIMUM_DEFAULT_DPI 400
+#        endif // CHARYBDIS_MINIMUM_DEFAULT_DPI
 
-#    ifndef CHARYBDIS_MINIMUM_SNIPING_DPI
-#        define CHARYBDIS_MINIMUM_SNIPING_DPI 200
-#    endif // CHARYBDIS_MINIMUM_SNIPER_MODE_DPI
+#        ifndef CHARYBDIS_DEFAULT_DPI_CONFIG_STEP
+#            define CHARYBDIS_DEFAULT_DPI_CONFIG_STEP 200
+#        endif // CHARYBDIS_DEFAULT_DPI_CONFIG_STEP
 
-#    ifndef CHARYBDIS_SNIPING_DPI_CONFIG_STEP
-#        define CHARYBDIS_SNIPING_DPI_CONFIG_STEP 100
-#    endif // CHARYBDIS_SNIPING_DPI_CONFIG_STEP
+#        ifndef CHARYBDIS_MINIMUM_SNIPING_DPI
+#            define CHARYBDIS_MINIMUM_SNIPING_DPI 200
+#        endif // CHARYBDIS_MINIMUM_SNIPER_MODE_DPI
+
+#        ifndef CHARYBDIS_SNIPING_DPI_CONFIG_STEP
+#            define CHARYBDIS_SNIPING_DPI_CONFIG_STEP 100
+#        endif // CHARYBDIS_SNIPING_DPI_CONFIG_STEP
 
 // Fixed DPI for drag-scroll.
-#    ifndef CHARYBDIS_DRAGSCROLL_DPI
-#        define CHARYBDIS_DRAGSCROLL_DPI 100
-#    endif // CHARYBDIS_DRAGSCROLL_DPI
+#        ifndef CHARYBDIS_DRAGSCROLL_DPI
+#            define CHARYBDIS_DRAGSCROLL_DPI 100
+#        endif // CHARYBDIS_DRAGSCROLL_DPI
 
-#    ifndef CHARYBDIS_DRAGSCROLL_BUFFER_SIZE
-#        define CHARYBDIS_DRAGSCROLL_BUFFER_SIZE 6
-#    endif // !CHARYBDIS_DRAGSCROLL_BUFFER_SIZE
+#        ifndef CHARYBDIS_DRAGSCROLL_BUFFER_SIZE
+#            define CHARYBDIS_DRAGSCROLL_BUFFER_SIZE 6
+#        endif // !CHARYBDIS_DRAGSCROLL_BUFFER_SIZE
 
 typedef union {
     uint8_t raw;
@@ -70,7 +72,7 @@ typedef union {
         uint8_t left_pointer_sniping_dpi : 2;
         bool    left_is_dragscroll_enabled : 1;
         bool    left_is_sniping_enabled : 1;
-        // Right hand (8 bits)  
+        // Right hand (8 bits)
         uint8_t right_pointer_default_dpi : 4;
         uint8_t right_pointer_sniping_dpi : 2;
         bool    right_is_dragscroll_enabled : 1;
@@ -78,15 +80,14 @@ typedef union {
     } __attribute__((packed));
 } charybdis_dual_config_t;
 
-static charybdis_config_t g_charybdis_config = {0};
-static charybdis_config_t g_charybdis_config_left = {0};
+static charybdis_config_t g_charybdis_config       = {0};
+static charybdis_config_t g_charybdis_config_left  = {0};
 static charybdis_config_t g_charybdis_config_right = {0};
 
 // EEPROM write debouncing
-static uint32_t g_eeprom_write_timer = 0;
-static bool g_eeprom_write_pending = false;
-#define EEPROM_WRITE_DEBOUNCE_MS 1000  // Wait 1 second before writing
-
+static uint32_t g_eeprom_write_timer   = 0;
+static bool     g_eeprom_write_pending = false;
+#        define EEPROM_WRITE_DEBOUNCE_MS 1000 // Wait 1 second before writing
 
 /**
  * \brief Set the value of left/right configs from EEPROM.
@@ -96,21 +97,21 @@ static bool g_eeprom_write_pending = false;
  * However, `is_dragscroll_enabled` is now preserved to maintain user preferences
  * across reboots for both hands.
  */
-static void read_charybdis_config_from_eeprom(charybdis_config_t* left_config, charybdis_config_t* right_config) {
+static void read_charybdis_config_from_eeprom(charybdis_config_t *left_config, charybdis_config_t *right_config) {
     charybdis_dual_config_t dual_config;
     dual_config.raw = eeconfig_read_kb() & 0xFFFF;
-    
+
     // Extract left hand config
-    left_config->pointer_default_dpi = dual_config.left_pointer_default_dpi;
-    left_config->pointer_sniping_dpi = dual_config.left_pointer_sniping_dpi;
+    left_config->pointer_default_dpi   = dual_config.left_pointer_default_dpi;
+    left_config->pointer_sniping_dpi   = dual_config.left_pointer_sniping_dpi;
     left_config->is_dragscroll_enabled = dual_config.left_is_dragscroll_enabled;
-    left_config->is_sniping_enabled = false; // Never persist sniping
-    
+    left_config->is_sniping_enabled    = false; // Never persist sniping
+
     // Extract right hand config
-    right_config->pointer_default_dpi = dual_config.right_pointer_default_dpi;
-    right_config->pointer_sniping_dpi = dual_config.right_pointer_sniping_dpi;
+    right_config->pointer_default_dpi   = dual_config.right_pointer_default_dpi;
+    right_config->pointer_sniping_dpi   = dual_config.right_pointer_sniping_dpi;
     right_config->is_dragscroll_enabled = dual_config.right_is_dragscroll_enabled;
-    right_config->is_sniping_enabled = false; // Never persist sniping
+    right_config->is_sniping_enabled    = false; // Never persist sniping
 }
 
 /**
@@ -120,27 +121,27 @@ static void read_charybdis_config_from_eeprom(charybdis_config_t* left_config, c
  * to persist user preferences across reboots for both hands. Sniping mode is still not
  * persisted as it's intended to be a momentary action.
  */
-static void write_charybdis_config_to_eeprom(charybdis_config_t* left_config, charybdis_config_t* right_config) {
+static void write_charybdis_config_to_eeprom(charybdis_config_t *left_config, charybdis_config_t *right_config) {
     charybdis_dual_config_t dual_config;
-    
+
     // Pack left hand config
-    dual_config.left_pointer_default_dpi = left_config->pointer_default_dpi;
-    dual_config.left_pointer_sniping_dpi = left_config->pointer_sniping_dpi;
+    dual_config.left_pointer_default_dpi   = left_config->pointer_default_dpi;
+    dual_config.left_pointer_sniping_dpi   = left_config->pointer_sniping_dpi;
     dual_config.left_is_dragscroll_enabled = left_config->is_dragscroll_enabled;
-    dual_config.left_is_sniping_enabled = false; // Never persist sniping
-    
+    dual_config.left_is_sniping_enabled    = false; // Never persist sniping
+
     // Pack right hand config
-    dual_config.right_pointer_default_dpi = right_config->pointer_default_dpi;
-    dual_config.right_pointer_sniping_dpi = right_config->pointer_sniping_dpi;
+    dual_config.right_pointer_default_dpi   = right_config->pointer_default_dpi;
+    dual_config.right_pointer_sniping_dpi   = right_config->pointer_sniping_dpi;
     dual_config.right_is_dragscroll_enabled = right_config->is_dragscroll_enabled;
-    dual_config.right_is_sniping_enabled = false; // Never persist sniping
-    
+    dual_config.right_is_sniping_enabled    = false; // Never persist sniping
+
     eeconfig_update_kb(dual_config.raw);
 }
 
 /** \brief Schedule a deferred EEPROM write to reduce wear. */
 static void schedule_eeprom_write(void) {
-    g_eeprom_write_timer = timer_read32();
+    g_eeprom_write_timer   = timer_read32();
     g_eeprom_write_pending = true;
 }
 
@@ -151,17 +152,17 @@ static void check_deferred_eeprom_write(void) {
         g_eeprom_write_pending = false;
     }
 }
-static uint16_t get_pointer_default_dpi(charybdis_config_t* config) {
+static uint16_t get_pointer_default_dpi(charybdis_config_t *config) {
     return (uint16_t)config->pointer_default_dpi * CHARYBDIS_DEFAULT_DPI_CONFIG_STEP + CHARYBDIS_MINIMUM_DEFAULT_DPI;
 }
 
 /** \brief Return the current value of the pointer's sniper-mode DPI. */
-static uint16_t get_pointer_sniping_dpi(charybdis_config_t* config) {
+static uint16_t get_pointer_sniping_dpi(charybdis_config_t *config) {
     return (uint16_t)config->pointer_sniping_dpi * CHARYBDIS_SNIPING_DPI_CONFIG_STEP + CHARYBDIS_MINIMUM_SNIPING_DPI;
 }
 
 /** \brief Set the appropriate DPI for the input config and specify the side. */
-static void maybe_update_pointing_device_cpi(charybdis_config_t* config, bool is_left) {
+static void maybe_update_pointing_device_cpi(charybdis_config_t *config, bool is_left) {
     if (config->is_dragscroll_enabled) {
         pointing_device_set_cpi_on_side(is_left, CHARYBDIS_DRAGSCROLL_DPI);
     } else if (config->is_sniping_enabled) {
@@ -178,13 +179,12 @@ static void maybe_update_pointing_device_cpi(charybdis_config_t* config, bool is
  * @param forward If `true`, increase DPI; if `false`, decrease DPI.
  * @param is_left If `true`, update the left side; if `false`, update the right side.
  */
-static void step_pointer_default_dpi(charybdis_config_t* config, bool forward, bool is_left) {
+static void step_pointer_default_dpi(charybdis_config_t *config, bool forward, bool is_left) {
     config->pointer_default_dpi += forward ? 1 : -1;
 
     // Pass the side information to the CPI update function.
     maybe_update_pointing_device_cpi(config, is_left);
 }
-
 
 /**
  * \brief Update the pointer's sniper-mode DPI to the next or previous step.
@@ -192,7 +192,7 @@ static void step_pointer_default_dpi(charybdis_config_t* config, bool forward, b
  * Increases the DPI value if `forward` is `true`, decreases it otherwise.
  * The increment/decrement steps are equal to CHARYBDIS_SNIPING_DPI_CONFIG_STEP.
  */
-static void step_pointer_sniping_dpi(charybdis_config_t* config, bool forward, bool is_left) {
+static void step_pointer_sniping_dpi(charybdis_config_t *config, bool forward, bool is_left) {
     config->pointer_sniping_dpi += forward ? 1 : -1;
 
     // Pass the side information to the CPI update function.
@@ -213,7 +213,7 @@ uint16_t charybdis_get_pointer_sniping_dpi(void) {
 
 void charybdis_cycle_pointer_default_dpi(bool forward, bool is_left) {
     // Select the correct configuration based on 'is_left'
-    charybdis_config_t* config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
+    charybdis_config_t *config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
 
     // Pass the correct configuration and the 'is_left' flag
     step_pointer_default_dpi(config, forward, is_left);
@@ -222,15 +222,13 @@ void charybdis_cycle_pointer_default_dpi(bool forward, bool is_left) {
     schedule_eeprom_write();
 }
 
-
-
 // void charybdis_cycle_pointer_sniping_dpi_noeeprom(bool forward) {
 //     step_pointer_sniping_dpi(&g_charybdis_config, forward);
 // }
 
 void charybdis_cycle_pointer_sniping_dpi(bool forward, bool is_left) {
     // Select the correct configuration based on 'is_left'
-    charybdis_config_t* config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
+    charybdis_config_t *config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
 
     // Pass the correct configuration and the 'is_left' flag
     step_pointer_sniping_dpi(config, forward, is_left);
@@ -240,13 +238,13 @@ void charybdis_cycle_pointer_sniping_dpi(bool forward, bool is_left) {
 }
 
 bool charybdis_get_pointer_sniping_enabled(bool is_left) {
-    charybdis_config_t* config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
+    charybdis_config_t *config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
     return config->is_sniping_enabled;
 }
 
 void charybdis_set_pointer_sniping_enabled(bool enable, bool is_left) {
     // Select the correct configuration based on 'is_left'
-    charybdis_config_t* config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
+    charybdis_config_t *config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
 
     // Update the sniping enabled state for the specified side
     config->is_sniping_enabled = enable;
@@ -255,9 +253,8 @@ void charybdis_set_pointer_sniping_enabled(bool enable, bool is_left) {
     maybe_update_pointing_device_cpi(config, is_left);
 }
 
-
 bool charybdis_get_pointer_dragscroll_enabled(bool is_left) {
-    charybdis_config_t* config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
+    charybdis_config_t *config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
     return config->is_dragscroll_enabled;
 }
 
@@ -266,34 +263,34 @@ void charybdis_set_pointer_dragscroll_enabled(bool enable, bool is_left) {
 }
 
 void charybdis_set_pointer_dragscroll_enabled_advanced(bool enable, bool is_left, bool persist) {
-    charybdis_config_t* config = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
+    charybdis_config_t *config    = is_left ? &g_charybdis_config_left : &g_charybdis_config_right;
     config->is_dragscroll_enabled = enable;
     maybe_update_pointing_device_cpi(config, is_left);
-    
+
     // Persist to EEPROM if explicitly requested (for toggles, not momentary actions)
     if (persist) {
         // Both sides now persist to EEPROM using the dual config system
         schedule_eeprom_write();
     }
-}/**
- * \brief Augment the pointing device behavior.
- *
- * Implement drag-scroll.
- */
-static void pointing_device_task_charybdis(report_mouse_t* mouse_report, bool is_left) {
+} /**
+   * \brief Augment the pointing device behavior.
+   *
+   * Implement drag-scroll.
+   */
+static void pointing_device_task_charybdis(report_mouse_t *mouse_report, bool is_left) {
     static int16_t scroll_buffer_x = 0;
     static int16_t scroll_buffer_y = 0;
     if (charybdis_get_pointer_dragscroll_enabled(is_left)) {
-#    ifdef CHARYBDIS_DRAGSCROLL_REVERSE_X
+#        ifdef CHARYBDIS_DRAGSCROLL_REVERSE_X
         scroll_buffer_x -= mouse_report->x;
-#    else
+#        else
         scroll_buffer_x += mouse_report->x;
-#    endif // CHARYBDIS_DRAGSCROLL_REVERSE_X
-#    ifdef CHARYBDIS_DRAGSCROLL_REVERSE_Y
+#        endif // CHARYBDIS_DRAGSCROLL_REVERSE_X
+#        ifdef CHARYBDIS_DRAGSCROLL_REVERSE_Y
         scroll_buffer_y -= mouse_report->y;
-#    else
+#        else
         scroll_buffer_y += mouse_report->y;
-#    endif // CHARYBDIS_DRAGSCROLL_REVERSE_Y
+#        endif // CHARYBDIS_DRAGSCROLL_REVERSE_Y
         mouse_report->x = 0;
         mouse_report->y = 0;
         if (abs(scroll_buffer_x) > CHARYBDIS_DRAGSCROLL_BUFFER_SIZE) {
@@ -308,21 +305,21 @@ static void pointing_device_task_charybdis(report_mouse_t* mouse_report, bool is
 }
 
 report_mouse_t pointing_device_task_combined_kb(report_mouse_t left_report, report_mouse_t right_report) {
-        pointing_device_task_charybdis(&left_report, true);
-        pointing_device_task_charybdis(&right_report, false);
+    pointing_device_task_charybdis(&left_report, true);
+    pointing_device_task_charybdis(&right_report, false);
     return pointing_device_task_combined_user(left_report, right_report);
 }
 
-#    if defined(POINTING_DEVICE_ENABLE) && !defined(NO_CHARYBDIS_KEYCODES)
+#        if defined(POINTING_DEVICE_ENABLE) && !defined(NO_CHARYBDIS_KEYCODES)
 /** \brief Whether SHIFT mod is enabled. */
 static bool has_shift_mod(void) {
-#        ifdef NO_ACTION_ONESHOT
+#            ifdef NO_ACTION_ONESHOT
     return mod_config(get_mods()) & MOD_MASK_SHIFT;
-#        else
+#            else
     return mod_config(get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT;
-#        endif // NO_ACTION_ONESHOT
+#            endif // NO_ACTION_ONESHOT
 }
-#    endif // POINTING_DEVICE_ENABLE && !NO_CHARYBDIS_KEYCODES
+#        endif // POINTING_DEVICE_ENABLE && !NO_CHARYBDIS_KEYCODES
 
 /**
  * \brief Outputs the Charybdis configuration to console.
@@ -335,8 +332,8 @@ static bool has_shift_mod(void) {
  *   - default DPI: internal table index/actual DPI
  *   - sniping DPI: internal table index/actual DPI
  */
-static void debug_charybdis_config_to_console(charybdis_config_t* config) {
-#    ifdef CONSOLE_ENABLE
+static void debug_charybdis_config_to_console(charybdis_config_t *config) {
+#        ifdef CONSOLE_ENABLE
     dprintf("(charybdis) process_record_kb: config = {\n"
             "\traw = 0x%X,\n"
             "\t{\n"
@@ -347,16 +344,16 @@ static void debug_charybdis_config_to_console(charybdis_config_t* config) {
             "\t}\n"
             "}\n",
             config->raw, config->is_dragscroll_enabled, config->is_sniping_enabled, config->pointer_default_dpi, get_pointer_default_dpi(config), config->pointer_sniping_dpi, get_pointer_sniping_dpi(config));
-#    endif // CONSOLE_ENABLE
+#        endif // CONSOLE_ENABLE
 }
 
-bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
+bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (!process_record_user(keycode, record)) {
         debug_charybdis_config_to_console(&g_charybdis_config);
         return false;
     }
-#ifdef POINTING_DEVICE_ENABLE
-#ifndef NO_CHARYBDIS_KEYCODES
+#        ifdef POINTING_DEVICE_ENABLE
+#            ifndef NO_CHARYBDIS_KEYCODES
     switch (keycode) {
         case LEFT_POINTER_DEFAULT_DPI_FORWARD:
             if (record->event.pressed) {
@@ -439,23 +436,22 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
             }
             break;
     }
-#        endif // !NO_CHARYBDIS_KEYCODES
-#    endif     // POINTING_DEVICE_ENABLE
+#            endif // !NO_CHARYBDIS_KEYCODES
+#        endif     // POINTING_DEVICE_ENABLE
     if (IS_QK_KB(keycode) || IS_MOUSEKEY(keycode)) {
         debug_charybdis_config_to_console(&g_charybdis_config);
     }
     return true;
 }
 
-
 void eeconfig_init_kb(void) {
     // Initialize with different defaults: left hand scroll, right hand point
-    g_charybdis_config_left.raw = 0;
-    g_charybdis_config_left.is_dragscroll_enabled = true;  // Left hand scrolls by default
-    
-    g_charybdis_config_right.raw = 0;
+    g_charybdis_config_left.raw                   = 0;
+    g_charybdis_config_left.is_dragscroll_enabled = true; // Left hand scrolls by default
+
+    g_charybdis_config_right.raw                   = 0;
     g_charybdis_config_right.is_dragscroll_enabled = false; // Right hand points by default
-    
+
     write_charybdis_config_to_eeprom(&g_charybdis_config_left, &g_charybdis_config_right);
     maybe_update_pointing_device_cpi(&g_charybdis_config_left, true);
     maybe_update_pointing_device_cpi(&g_charybdis_config_right, false);
@@ -465,52 +461,51 @@ void eeconfig_init_kb(void) {
 void matrix_init_kb(void) {
     // Read dual configuration from EEPROM and initialize both sides
     read_charybdis_config_from_eeprom(&g_charybdis_config_left, &g_charybdis_config_right);
-    
+
     // Update legacy config for compatibility (use left hand as primary)
     g_charybdis_config = g_charybdis_config_left;
 
     matrix_init_user();
 }
 
-#    ifdef CHARYBDIS_CONFIG_SYNC
-void charybdis_config_sync_handler(uint8_t initiator2target_buffer_size, const void* initiator2target_buffer, uint8_t target2initiator_buffer_size, void* target2initiator_buffer) {
+#        ifdef CHARYBDIS_CONFIG_SYNC
+void charybdis_config_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
     if (initiator2target_buffer_size == sizeof(g_charybdis_config)) {
         memcpy(&g_charybdis_config, initiator2target_buffer, sizeof(g_charybdis_config));
     }
 }
-#    endif
+#        endif
 
-#ifdef CHARYBDIS_CONFIG_DUAL_SYNC
-void charybdis_config_dual_sync_handler(uint8_t initiator2target_buffer_size, const void* initiator2target_buffer, uint8_t target2initiator_buffer_size, void* target2initiator_buffer) {
+#        ifdef CHARYBDIS_CONFIG_DUAL_SYNC
+void charybdis_config_dual_sync_handler(uint8_t initiator2target_buffer_size, const void *initiator2target_buffer, uint8_t target2initiator_buffer_size, void *target2initiator_buffer) {
     if (initiator2target_buffer_size == sizeof(g_charybdis_config_left.raw) + sizeof(g_charybdis_config_right.raw)) {
         // Copy left configuration
         memcpy(&g_charybdis_config_left, initiator2target_buffer, sizeof(g_charybdis_config_left));
         // Copy right configuration
-        memcpy(&g_charybdis_config_right, (const uint8_t*)initiator2target_buffer + sizeof(g_charybdis_config_left), sizeof(g_charybdis_config_right));
+        memcpy(&g_charybdis_config_right, (const uint8_t *)initiator2target_buffer + sizeof(g_charybdis_config_left), sizeof(g_charybdis_config_right));
     }
 }
-#endif
-
+#        endif
 
 void keyboard_post_init_kb(void) {
     // CPI settings are applied based on the loaded configuration
     maybe_update_pointing_device_cpi(&g_charybdis_config_left, true);
     maybe_update_pointing_device_cpi(&g_charybdis_config_right, false);
-#    ifdef CHARYBDIS_CONFIG_DUAL_SYNC
+#        ifdef CHARYBDIS_CONFIG_DUAL_SYNC
     transaction_register_rpc(RPC_ID_KB_CONFIG_DUAL_SYNC, charybdis_config_dual_sync_handler);
-#    endif
+#        endif
     keyboard_post_init_user();
 }
 
 // Simple housekeeping for deferred EEPROM writes (when sync is not enabled)
-#if !defined(CHARYBDIS_CONFIG_SYNC) && !defined(CHARYBDIS_CONFIG_DUAL_SYNC)
+#        if !defined(CHARYBDIS_CONFIG_SYNC) && !defined(CHARYBDIS_CONFIG_DUAL_SYNC)
 void housekeeping_task_kb(void) {
     check_deferred_eeprom_write();
     housekeeping_task_user();
 }
-#endif
+#        endif
 
-#    ifdef CHARYBDIS_CONFIG_SYNC
+#        ifdef CHARYBDIS_CONFIG_SYNC
 void housekeeping_task_kb(void) {
     check_deferred_eeprom_write();
 
@@ -540,18 +535,18 @@ void housekeeping_task_kb(void) {
     // No need to invoke the user-specific callback, as it's been called
     // already.
 }
-#    endif // CHARYBDIS_CONFIG_SYNC
+#        endif // CHARYBDIS_CONFIG_SYNC
 
-#ifdef CHARYBDIS_CONFIG_DUAL_SYNC
+#        ifdef CHARYBDIS_CONFIG_DUAL_SYNC
 void housekeeping_task_kb(void) {
     check_deferred_eeprom_write();
 
     if (is_keyboard_master()) {
         // Keep track of the last state, so that we can tell if we need to propagate to slave.
-        static charybdis_config_t last_charybdis_config_left = {0};
+        static charybdis_config_t last_charybdis_config_left  = {0};
         static charybdis_config_t last_charybdis_config_right = {0};
-        static uint32_t last_sync = 0;
-        bool needs_sync = false;
+        static uint32_t           last_sync                   = 0;
+        bool                      needs_sync                  = false;
 
         // Check if the left state values are different.
         if (memcmp(&g_charybdis_config_left, &last_charybdis_config_left, sizeof(g_charybdis_config_left))) {
@@ -582,7 +577,8 @@ void housekeeping_task_kb(void) {
     }
     // No need to invoke the user-specific callback, as it's been called already.
 }
-#endif // CHARYBDIS_CONFIG_DUAL_SYNC
+#        endif // CHARYBDIS_CONFIG_DUAL_SYNC
 
+#    endif // POINTING_DEVICE_ENABLE
 
-#endif     // POINTING_DEVICE_ENABLE
+#endif // CHARYBDIS_PROCESSING_ENABLED
