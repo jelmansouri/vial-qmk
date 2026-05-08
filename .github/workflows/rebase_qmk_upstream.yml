@@ -1,0 +1,47 @@
+name: Rebase branch onto qmk-upstream
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch in this repository to rebase
+        required: true
+        default: cyboard-qmk
+      upstream_branch:
+        description: Branch on qmk/qmk_firmware to rebase onto
+        required: true
+        default: master
+
+concurrency:
+  group: rebase-qmk-upstream-${{ github.event.inputs.branch || 'cyboard-qmk' }}
+  cancel-in-progress: false
+
+jobs:
+  rebase:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Rebase branch on qmk-upstream
+      env:
+        BRANCH: ${{ github.event.inputs.branch }}
+        UPSTREAM_BRANCH: ${{ github.event.inputs.upstream_branch }}
+      run: |
+        git fetch origin "$BRANCH"
+        git checkout -B "$BRANCH" "origin/$BRANCH"
+
+        if git remote get-url qmk-upstream >/dev/null 2>&1; then
+          git remote set-url qmk-upstream https://github.com/qmk/qmk_firmware.git
+        else
+          git remote add qmk-upstream https://github.com/qmk/qmk_firmware.git
+        fi
+
+        git fetch qmk-upstream "$UPSTREAM_BRANCH"
+        git rebase "qmk-upstream/$UPSTREAM_BRANCH"
+        git push --force-with-lease origin "$BRANCH"
